@@ -13,6 +13,28 @@ import { UserModel } from '../models/user'
 import * as utils from '../lib/utils'
 import logger from '../lib/logger'
 
+function isAllowedImageUrl (input: string): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(input)
+  } catch {
+    return false
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) return false
+
+  const host = parsed.hostname.toLowerCase()
+  if (host === 'localhost' || host === '::1' || host.endsWith('.local')) return false
+
+  if (/^127\./.test(host)) return false
+  if (/^10\./.test(host)) return false
+  if (/^192\.168\./.test(host)) return false
+  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(host)) return false
+  if (/^169\.254\./.test(host)) return false
+
+  return true
+}
+
 export function profileImageUrlUpload () {
   return async (req: Request, res: Response, next: NextFunction) => {
     if (req.body.imageUrl !== undefined) {
@@ -21,6 +43,9 @@ export function profileImageUrlUpload () {
       const loggedInUser = security.authenticatedUsers.get(req.cookies.token)
       if (loggedInUser) {
         try {
+          if (!isAllowedImageUrl(url)) {
+            throw new Error('Blocked invalid or disallowed image URL')
+          }
           const response = await fetch(url)
           if (!response.ok || !response.body) {
             throw new Error('url returned a non-OK status code or an empty body')
